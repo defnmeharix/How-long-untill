@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <!-- SEO -->
+  <title>Countdown Timer — Count Down to Any Time of Day</title>
+  <meta name="description" content="A free, simple countdown timer. Enter any end time like 4:30 PM or 16:30 and watch it count down to the second. Perfect for shifts, meetings, classes, and events."/>
+  <meta name="keywords" content="countdown timer, end time countdown, shift timer, time countdown, online timer, free countdown"/>
+  <meta name="author" content="Countdown Timer"/>
+  <meta name="robots" content="index, follow"/>
+  <link rel="canonical" href="https://countdown.example.com/"/>
+  <meta property="og:type"        content="website"/>
+  <meta property="og:title"       content="Countdown Timer — Count Down to Any Time of Day"/>
+  <meta property="og:description" content="Enter any end time and count down to the second. Free, fast, no sign-up needed."/>
+  <meta property="og:url"         content="https://countdown.example.com/"/>
+  <meta property="og:locale"      content="en_US"/>
+  <meta name="twitter:card"        content="summary"/>
+  <meta name="twitter:title"       content="Countdown Timer"/>
+  <meta name="twitter:description" content="Count down to any time of day. Type 4:30 PM or 16:30 and go."/>
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebApplication","name":"Countdown Timer",
+   "description":"A free countdown timer that counts down to any time of day. Supports 12-hour and 24-hour formats.",
+   "url":"https://countdown.example.com/","applicationCategory":"UtilitiesApplication",
+   "operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap" rel="stylesheet"/>
+
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+    :root{
+      --bg:#0a0a0f;
+      --surface:#13131c;
+      --border:#2a2a3d;
+      --accent:#e8ff47;
+      --red:#ff4778;
+      --text:#f0f0f8;
+      --muted:#6b6b8a;
+      --card:#1a1a28;
+      --glow:rgba(232,255,71,.15);
+      --red-glow:rgba(255,71,120,.15);
+    }
+
+    body{
+      background:var(--bg);color:var(--text);
+      font-family:'Space Mono',monospace;
+      min-height:100dvh;
+      display:flex;flex-direction:column;
+      align-items:center;justify-content:center;
+      padding:24px 16px;overflow-x:hidden;
+    }
+
+    body::before{
+      content:'';position:fixed;inset:0;
+      background-image:
+        linear-gradient(rgba(232,255,71,.025) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(232,255,71,.025) 1px,transparent 1px);
+      background-size:40px 40px;pointer-events:none;
+    }
+
+    /* fireworks */
+    #fwCanvas{
+      position:fixed;inset:0;width:100%;height:100%;
+      pointer-events:none;z-index:100;display:none;
+      image-rendering:pixelated;
+    }
+
+    /* ── SETUP SCREEN ── */
+    #setupScreen{
+      position:relative;z-index:1;
+      width:100%;max-width:420px;
+      display:flex;flex-direction:column;align-items:center;gap:28px;
+      animation:fadeDown .5s ease both;
+    }
+
+    .logo-title{text-align:center}
+    .logo-title h1{
+      font-family:'Bebas Neue',sans-serif;
+      font-size:clamp(48px,11vw,88px);
+      letter-spacing:8px;color:var(--accent);
+      text-shadow:0 0 40px var(--glow);line-height:1;
+    }
+    .logo-title p{color:var(--muted);font-size:10px;letter-spacing:3px;text-transform:uppercase;margin-top:4px}
+
+    .setup-card{
+      width:100%;background:var(--surface);
+      border:1px solid var(--border);border-radius:8px;
+      padding:24px;display:flex;flex-direction:column;gap:16px;
+    }
+
+    .field-label{display:block;font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+
+    .time-wrap{position:relative}
+
+    #timeInput{
+      width:100%;background:var(--bg);
+      border:1px solid var(--border);border-radius:3px;
+      color:var(--text);font-family:'Bebas Neue',sans-serif;
+      font-size:clamp(32px,9vw,52px);letter-spacing:4px;text-align:center;
+      padding:14px 58px 14px 14px;outline:none;
+      transition:border-color .18s,box-shadow .18s;
+    }
+    #timeInput::placeholder{color:var(--muted);opacity:.4}
+    #timeInput:focus{border-color:var(--accent);box-shadow:0 0 14px var(--glow)}
+    #timeInput.error{border-color:var(--red);box-shadow:0 0 10px var(--red-glow);animation:shake .28s ease}
+
+    .ampm{
+      position:absolute;right:9px;top:50%;transform:translateY(-50%);
+      display:flex;flex-direction:column;gap:3px;transition:opacity .2s;
+    }
+    .ampm.dim{opacity:.2;pointer-events:none}
+    .ap{
+      background:transparent;border:1px solid var(--border);border-radius:2px;
+      color:var(--muted);font-family:'Space Mono',monospace;font-size:9px;letter-spacing:1px;
+      padding:4px 5px;cursor:pointer;transition:background .12s,border-color .12s,color .12s;line-height:1;
+    }
+    .ap.on{background:var(--accent);border-color:var(--accent);color:#0a0a0f}
+    .ap:hover:not(.on){border-color:var(--muted);color:var(--text)}
+
+    .hint{font-size:10px;color:var(--muted);letter-spacing:1px;text-align:center;opacity:.55}
+    .hint b{color:rgba(232,255,71,.5);font-weight:400}
+
+    .ghost{
+      width:100%;background:transparent;border:none;
+      border-bottom:1px solid rgba(42,42,61,.5);
+      color:rgba(240,240,248,.28);font-family:'Space Mono',monospace;
+      font-size:11px;letter-spacing:1px;padding:6px 2px;outline:none;
+      transition:border-color .18s,color .18s;caret-color:var(--accent);
+    }
+    .ghost::placeholder{color:rgba(107,107,138,.35);font-style:italic}
+    .ghost:focus{border-bottom-color:rgba(232,255,71,.25);color:rgba(240,240,248,.48)}
+
+    .btn-start{
+      width:100%;background:var(--accent);color:#0a0a0f;
+      border:none;border-radius:3px;font-family:'Space Mono',monospace;
+      font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;
+      padding:13px;cursor:pointer;transition:background .12s,box-shadow .18s,transform .08s;
+    }
+    .btn-start:hover{background:#f5ff80;box-shadow:0 0 22px var(--glow)}
+    .btn-start:active{transform:scale(.98)}
+
+    /* ── RUNNING SCREEN ── */
+    #runScreen{
+      position:relative;z-index:1;
+      width:100%;max-width:560px;
+      display:none;
+      flex-direction:column;align-items:center;
+      gap:0;
+      animation:fadeUp .45s ease both;
+    }
+
+    /* target time label above */
+    .run-label{
+      font-size:10px;letter-spacing:2px;text-transform:uppercase;
+      color:var(--muted);margin-bottom:14px;text-align:center;
+    }
+    .run-label span{color:var(--accent)}
+
+    /* big digits row — time adjusters flanking the clock */
+    .run-row{
+      width:100%;
+      display:flex;align-items:center;justify-content:center;gap:10px;
+    }
+
+    /* adjuster column */
+    .adj-col{
+      display:flex;flex-direction:column;gap:8px;
+      flex-shrink:0;
+    }
+
+    .adj-btn{
+      background:transparent;
+      border:1px solid var(--border);
+      border-radius:4px;
+      color:var(--muted);
+      font-family:'Space Mono',monospace;
+      font-size:10px;letter-spacing:1px;
+      padding:10px 12px;
+      cursor:pointer;
+      transition:border-color .15s,color .15s,background .15s,transform .08s;
+      white-space:nowrap;
+      min-width:60px;
+      text-align:center;
+      line-height:1.2;
+    }
+    .adj-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(232,255,71,.05)}
+    .adj-btn:active{transform:scale(.95)}
+    .adj-btn.minus:hover{border-color:var(--red);color:var(--red);background:rgba(255,71,120,.05)}
+
+    /* flash animation on adjust */
+    @keyframes flashAccent{0%{color:var(--accent);border-color:var(--accent)}100%{}}
+    @keyframes flashRed   {0%{color:var(--red);border-color:var(--red)}100%{}}
+    .adj-btn.flashed-plus{animation:flashAccent .4s ease}
+    .adj-btn.flashed-minus{animation:flashRed .4s ease}
+
+    /* clock face */
+    .clock-face{
+      flex:1;
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:8px;
+      overflow:hidden;
+      min-width:0;
+    }
+
+    .prog{height:2px;background:var(--border)}
+    .prog-bar{height:100%;background:var(--accent);width:0%;transition:width 1s linear}
+
+    .digits{
+      display:grid;grid-template-columns:repeat(3,1fr);
+      gap:1px;background:var(--border);
+    }
+    .unit{background:var(--card);padding:28px 6px 20px;text-align:center}
+    .unit .val{
+      font-family:'Bebas Neue',sans-serif;
+      font-size:clamp(52px,11vw,88px);
+      color:var(--text);line-height:1;letter-spacing:2px;
+      transition:color .35s;font-variant-numeric:tabular-nums;
+    }
+    .unit .lbl{font-size:8px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-top:8px}
+
+    /* done message inside clock */
+    .done-msg{
+      display:none;align-items:center;justify-content:center;
+      padding:16px;font-family:'Bebas Neue',sans-serif;
+      font-size:clamp(16px,3.5vw,22px);letter-spacing:4px;color:var(--red);text-align:center;
+    }
+    .clock-face.done .done-msg{display:flex;animation:pulse 1.6s infinite}
+    .clock-face.done .prog-bar{background:var(--red);width:100%!important;transition:none}
+    .clock-face.done .val{color:var(--red)}
+
+    /* bottom bar — restart icon left, empty right */
+    .run-footer{
+      width:100%;
+      display:flex;align-items:center;justify-content:flex-start;
+      padding:12px 4px 0;
+    }
+
+    .btn-restart{
+      background:transparent;border:none;
+      color:var(--muted);cursor:pointer;
+      padding:6px;border-radius:4px;
+      transition:color .15s,background .15s;
+      display:flex;align-items:center;gap:7px;
+      font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1px;
+    }
+    .btn-restart:hover{color:var(--accent);background:rgba(232,255,71,.06)}
+    .btn-restart svg{width:18px;height:18px;flex-shrink:0}
+
+    /* ── KEYFRAMES ── */
+    @keyframes fadeDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes fadeUp  {from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)}}
+    @keyframes shake   {0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+    @keyframes pulse   {0%,100%{opacity:1}50%{opacity:.3}}
+
+    @media(max-width:420px){
+      .adj-btn{font-size:9px;padding:8px 8px;min-width:48px}
+      .run-row{gap:6px}
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="fwCanvas" aria-hidden="true"></canvas>
+
+<!-- ══ SETUP SCREEN ══ -->
+<div id="setupScreen">
+  <div class="logo-title">
+    <h1>Countdown</h1>
+    <p>how long until then</p>
+  </div>
+
+  <section class="setup-card" aria-label="Set countdown end time">
+    <div>
+      <label class="field-label" for="timeInput">End time</label>
+      <div class="time-wrap">
+        <input id="timeInput" type="text" placeholder="4:30"
+               maxlength="8" autocomplete="off" spellcheck="false"
+               inputmode="numeric" aria-label="Enter end time"/>
+        <div class="ampm" id="ampmToggle" role="group" aria-label="AM or PM">
+          <button class="ap on" id="btnAM" onclick="setAMPM('AM')" aria-pressed="true">AM</button>
+          <button class="ap"    id="btnPM" onclick="setAMPM('PM')" aria-pressed="false">PM</button>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:9px">
+        <b>4:30</b> &nbsp;·&nbsp; <b>16:30</b> &nbsp;·&nbsp; <b>4:30pm</b> &nbsp;·&nbsp; <b>430</b>
+      </p>
+    </div>
+
+    <input class="ghost" id="endMsg" type="text"
+           maxlength="80" placeholder="end message (optional)…"
+           aria-label="Custom end message"/>
+
+    <button class="btn-start" onclick="start()">Start</button>
+  </section>
+</div>
+
+<!-- ══ RUNNING SCREEN ══ -->
+<div id="runScreen" role="main">
+  <p class="run-label">counting down to <span id="targetLbl"></span></p>
+
+  <div class="run-row">
+    <!-- left adjusters: minus -->
+    <div class="adj-col" aria-label="Remove time">
+      <button class="adj-btn minus" onclick="adjust(-10)" aria-label="Remove 10 minutes">−10<br>min</button>
+      <button class="adj-btn minus" onclick="adjust(-5)"  aria-label="Remove 5 minutes">−5<br>min</button>
+    </div>
+
+    <!-- clock face -->
+    <div class="clock-face" id="clockFace" role="timer" aria-live="polite" aria-label="Countdown timer">
+      <div class="prog"><div class="prog-bar" id="bar"></div></div>
+      <div class="digits">
+        <div class="unit"><div class="val" id="dH">00</div><div class="lbl">Hours</div></div>
+        <div class="unit"><div class="val" id="dM">00</div><div class="lbl">Minutes</div></div>
+        <div class="unit"><div class="val" id="dS">00</div><div class="lbl">Seconds</div></div>
+      </div>
+      <div class="done-msg" id="doneMsg" role="alert"></div>
+    </div>
+
+    <!-- right adjusters: plus -->
+    <div class="adj-col" aria-label="Add time">
+      <button class="adj-btn" onclick="adjust(10)" aria-label="Add 10 minutes">+10<br>min</button>
+      <button class="adj-btn" onclick="adjust(5)"  aria-label="Add 5 minutes">+5<br>min</button>
+    </div>
+  </div>
+
+  <!-- footer: just the restart icon -->
+  <div class="run-footer">
+    <button class="btn-restart" onclick="goBack()" aria-label="Set a new time">
+      <!-- pixel-style restart icon (SVG) -->
+      <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M3 9a6 6 0 1 1 1.5 3.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+        <path d="M3 13V9h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/>
+      </svg>
+      new time
+    </button>
+  </div>
+</div>
+
+<script>
+// ── DOM ──
+const $ = id => document.getElementById(id);
+const el = {
+  setup   : $('setupScreen'),
+  run     : $('runScreen'),
+  input   : $('timeInput'),
+  ampmWrap: $('ampmToggle'),
+  btnAM   : $('btnAM'),
+  btnPM   : $('btnPM'),
+  msg     : $('endMsg'),
+  lbl     : $('targetLbl'),
+  bar     : $('bar'),
+  clock   : $('clockFace'),
+  dH      : $('dH'),
+  dM      : $('dM'),
+  dS      : $('dS'),
+  done    : $('doneMsg'),
+  canvas  : $('fwCanvas'),
+};
+
+let ampm    = 'AM';
+let target  = null;
+let startMs = 0;
+let raf     = null;
+let lastSec = -1;
+
+// ── AM/PM ──
+function setAMPM(v) {
+  ampm = v;
+  el.btnAM.classList.toggle('on', v==='AM');
+  el.btnPM.classList.toggle('on', v==='PM');
+  el.btnAM.setAttribute('aria-pressed', String(v==='AM'));
+  el.btnPM.setAttribute('aria-pressed', String(v==='PM'));
+}
+
+el.input.addEventListener('input', () => {
+  const v = el.input.value;
+  el.ampmWrap.classList.toggle('dim',
+    /[ap]/i.test(v) || (/^\d{1,2}:\d{2}$/.test(v.trim()) && parseInt(v) > 12)
+  );
+  el.input.classList.remove('error');
+});
+
+// ── Parser ──
+function parseTime(raw) {
+  let s = raw.trim().toLowerCase().replace(/\s/g,'');
+  let explicit = null;
+  if      (/am?$/.test(s)){ explicit='AM'; s=s.replace(/am?$/,''); }
+  else if (/pm?$/.test(s)){ explicit='PM'; s=s.replace(/pm?$/,''); }
+
+  let h, m;
+  if      (/^\d{3,4}$/.test(s))       { const n=s.padStart(4,'0'); h=+n.slice(0,2); m=+n.slice(2); }
+  else if (/^\d{1,2}$/.test(s))       { h=+s; m=0; }
+  else if (/^\d{1,2}:\d{2}$/.test(s)) { [h,m]=s.split(':').map(Number); }
+  else return null;
+
+  if (isNaN(h)||isNaN(m)||m<0||m>59) return null;
+
+  if (!explicit && h>12 && h<=23) { /* 24h */ }
+  else {
+    const p = explicit||ampm;
+    if (h<1||h>12) return null;
+    if (p==='AM'){ if(h===12) h=0; }
+    else         { if(h!==12) h+=12; }
+  }
+  if (h<0||h>23) return null;
+
+  const now = new Date();
+  const t = new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m,0,0);
+  if (t<=now) t.setDate(t.getDate()+1);
+  return t;
+}
+
+function fmt12(d){
+  let h=d.getHours(), m=d.getMinutes();
+  const p=h>=12?'PM':'AM'; h=h%12||12;
+  return `${h}:${String(m).padStart(2,'0')} ${p}`;
+}
+function pad(n){ return String(n).padStart(2,'0'); }
+
+// ── Start ──
+function start() {
+  const t = parseTime(el.input.value);
+  if (!t){ el.input.classList.add('error'); return; }
+
+  stopFireworks();
+  target  = t;
+  startMs = Date.now();
+
+  el.done.textContent = el.msg.value.trim() || "🎉 Time's Up!";
+  el.lbl.textContent  = fmt12(t);
+  el.clock.classList.remove('done');
+  el.bar.style.transition = 'width 1s linear';
+  lastSec = -1;
+
+  // swap screens
+  el.setup.style.display = 'none';
+  el.run.style.display   = 'flex';
+
+  cancelAnimationFrame(raf);
+  loop();
+}
+
+// ── Adjust target time ──
+function adjust(mins) {
+  if (!target) return;
+
+  // find which buttons were clicked for flash
+  const btns = document.querySelectorAll('.adj-btn');
+  btns.forEach(b => {
+    const label = b.textContent.replace(/\s/g,'');
+    const delta = (label.includes('+10')||label.includes('+5'))
+      ? (label.includes('10') ? 10 : 5)
+      : (label.includes('10') ? -10 : -5);
+    if (delta === mins) {
+      const cls = mins > 0 ? 'flashed-plus' : 'flashed-minus';
+      b.classList.remove(cls);
+      void b.offsetWidth; // reflow
+      b.classList.add(cls);
+      setTimeout(()=>b.classList.remove(cls), 400);
+    }
+  });
+
+  const was = target.getTime();
+  target = new Date(was + mins * 60 * 1000);
+
+  // If pushing into the past (minus beyond now) clamp to +5s from now
+  const now = Date.now();
+  if (target <= now) target = new Date(now + 5000);
+
+  // Update startMs so progress bar stays sensible
+  startMs = Date.now();
+  el.bar.style.transition = 'none';
+  el.lbl.textContent = fmt12(target);
+  lastSec = -1; // force repaint
+}
+
+// ── rAF loop ──
+function loop() {
+  const now  = Date.now();
+  const diff = target - now;
+
+  if (diff <= 0) {
+    el.dH.textContent = '00';
+    el.dM.textContent = '00';
+    el.dS.textContent = '00';
+    el.bar.style.width = '100%';
+    el.clock.classList.add('done');
+    launchFireworks();
+    return;
+  }
+
+  const sec = Math.floor(diff/1000);
+  if (sec !== lastSec) {
+    lastSec = sec;
+    el.dH.textContent = pad(Math.floor(sec/3600));
+    el.dM.textContent = pad(Math.floor((sec%3600)/60));
+    el.dS.textContent = pad(sec%60);
+    const pct = Math.min(100,((now-startMs)/(target-startMs))*100);
+    el.bar.style.width = pct+'%';
+  }
+  raf = requestAnimationFrame(loop);
+}
+
+// ── Go back ──
+function goBack() {
+  cancelAnimationFrame(raf);
+  stopFireworks();
+  el.clock.classList.remove('done');
+  el.bar.style.width = '0%';
+  el.run.style.display   = 'none';
+  el.setup.style.display = 'flex';
+  el.setup.style.animation = 'none';
+  requestAnimationFrame(()=>{
+    el.setup.style.animation = 'fadeUp .35s ease both';
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key==='Enter' && el.setup.style.display !== 'none') start();
+});
+
+
+// ══════════════════════════════════════
+//  PIXEL FIREWORKS
+// ══════════════════════════════════════
+const cvs = el.canvas;
+const ctx = cvs.getContext('2d');
+const PX  = 5;
+
+let fw_raf    = null;
+let shells    = [];
+let particles = [];
+let fwRunning = false;
+
+const COLORS = [
+  '#e8ff47','#ff4778','#47ffee','#ff9f47',
+  '#c847ff','#47ff7a','#ff4747','#ffffff',
+  '#ffea00','#00cfff',
+];
+
+function rnd(a,b){ return a+Math.random()*(b-a); }
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+
+function drawPixel(x,y,size){
+  const s=Math.max(PX,Math.round(size/PX)*PX);
+  ctx.fillRect(Math.round(x/PX)*PX, Math.round(y/PX)*PX, s, s);
+}
+
+class Shell{
+  constructor(){
+    this.x=rnd(cvs.width*.12,cvs.width*.88);
+    this.y=cvs.height+PX*2;
+    this.vy=rnd(-cvs.height*.022,-cvs.height*.016);
+    this.targetY=rnd(cvs.height*.07,cvs.height*.4);
+    this.color=pick(COLORS);
+    this.trail=[];this.exploded=false;
+  }
+  update(){
+    this.trail.push({x:this.x,y:this.y});
+    if(this.trail.length>8)this.trail.shift();
+    this.vy*=.985; this.y+=this.vy;
+    if(this.y<=this.targetY)this.explode();
+  }
+  explode(){
+    this.exploded=true;
+    const n=Math.floor(rnd(28,54));
+    const ring=Math.random()<.35;
+    for(let i=0;i<n;i++){
+      const a=(i/n)*Math.PI*2;
+      const spd=ring?rnd(1.4,2.2):rnd(.4,3.2);
+      particles.push(new Particle(this.x,this.y,this.color,a,spd));
+    }
+    if(Math.random()<.5){
+      const c2=pick(COLORS);
+      for(let i=0;i<16;i++)
+        particles.push(new Particle(this.x,this.y,c2,(i/16)*Math.PI*2,rnd(.2,1.1)));
+    }
+  }
+  draw(){
+    this.trail.forEach((p,i)=>{
+      ctx.globalAlpha=(i+1)/this.trail.length*.7;
+      ctx.fillStyle=this.color;
+      drawPixel(p.x,p.y,PX*.7);
+    });
+    ctx.globalAlpha=1;
+    ctx.fillStyle=this.color;
+    drawPixel(this.x,this.y,PX);
+  }
+}
+
+class Particle{
+  constructor(x,y,color,angle,speed){
+    this.x=x;this.y=y;this.color=color;
+    this.vx=Math.cos(angle)*speed;
+    this.vy=Math.sin(angle)*speed;
+    this.life=1;this.decay=rnd(.012,.026);
+    this.gravity=.045;this.size=rnd(.7,1.4);
+  }
+  update(){
+    this.vx*=.96;this.vy=this.vy*.96+this.gravity;
+    this.x+=this.vx;this.y+=this.vy;this.life-=this.decay;
+  }
+  draw(){
+    ctx.globalAlpha=Math.max(0,this.life);
+    ctx.fillStyle=this.color;
+    drawPixel(this.x,this.y,PX*this.size);
+  }
+}
+
+function resizeCanvas(){cvs.width=window.innerWidth;cvs.height=window.innerHeight;}
+
+function fwLoop(){
+  ctx.fillStyle='rgba(10,10,15,0.22)';
+  ctx.fillRect(0,0,cvs.width,cvs.height);
+  if(Math.random()<.045)shells.push(new Shell());
+  shells=shells.filter(s=>!s.exploded);
+  shells.forEach(s=>{s.update();if(!s.exploded)s.draw();});
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{p.update();p.draw();});
+  ctx.globalAlpha=1;
+  fw_raf=requestAnimationFrame(fwLoop);
+}
+
+function launchFireworks(){
+  if(fwRunning)return;
+  fwRunning=true;
+  resizeCanvas();
+  cvs.style.display='block';
+  for(let i=0;i<4;i++){
+    const s=new Shell();
+    s.y=rnd(cvs.height*.1,cvs.height*.45);
+    s.explode();
+  }
+  fwLoop();
+  setTimeout(stopFireworks,8000);
+}
+
+function stopFireworks(){
+  if(!fwRunning)return;
+  fwRunning=false;
+  cancelAnimationFrame(fw_raf);
+  ctx.clearRect(0,0,cvs.width,cvs.height);
+  cvs.style.display='none';
+  shells=[];particles=[];
+}
+
+window.addEventListener('resize',()=>{if(fwRunning)resizeCanvas();});
+</script>
+</body>
+</html>
